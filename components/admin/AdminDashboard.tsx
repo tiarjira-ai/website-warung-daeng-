@@ -60,6 +60,7 @@ import {
   V3_ROLE_MATRIX,
 } from '@/lib/tenant-data';
 import { WDS_V3_COLLECTIONS } from '@/lib/schema-v3';
+import type { TenantReconciliationReport } from '@/lib/payments/core/payment-reconciliation';
 import type {
   AuditLogRecord,
   BranchInventoryRecord,
@@ -140,6 +141,7 @@ export function AdminDashboard() {
   const [orderStatusHistory, setOrderStatusHistory] = useState<OrderStatusHistoryRecord[]>([]);
   const [memberships, setMemberships] = useState<TenantMembershipRecord[]>([]);
   const [notifications, setNotifications] = useState<SystemNotificationRecord[]>([]);
+  const [reconcileReport, setReconcileReport] = useState<TenantReconciliationReport | null>(null);
 
   // New Branch form state
   const [newBranchName, setNewBranchName] = useState('');
@@ -206,10 +208,11 @@ export function AdminDashboard() {
     try {
       const token = await user.getIdToken();
       const headers = { Authorization: `Bearer ${token}` };
-      const [res, branchesRes, reportsRes] = await Promise.all([
+      const [res, branchesRes, reportsRes, reconcileRes] = await Promise.all([
         fetch('/api/admin/overview', { headers }),
         fetch('/api/v1/branches?all=1', { headers }),
         fetch('/api/v1/reports', { headers }),
+        fetch('/api/v1/payments/reconcile', { headers }),
       ]);
 
       if (res.ok) {
@@ -251,6 +254,11 @@ export function AdminDashboard() {
       if (reportsRes.ok) {
         const rData = (await reportsRes.json()) as { byBranch?: BranchReportRow[] };
         if (rData.byBranch) setBranchReports(rData.byBranch);
+      }
+
+      if (reconcileRes.ok) {
+        const recData = (await reconcileRes.json()) as TenantReconciliationReport;
+        setReconcileReport(recData);
       }
 
       await loadBranchInventory(selectedInvBranchId, token);
@@ -719,17 +727,17 @@ export function AdminDashboard() {
     e.preventDefault();
     if (!user || !refundOrderId) return;
     const token = await user.getIdToken();
-    const res = await fetch('/api/admin/overview', {
-      method: 'PATCH',
+    const res = await fetch('/api/v1/payments/refunds', {
+      method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({
-        action: 'record_refund',
-        orderId: refundOrderId,
-        amountIdr: Number(refundAmount),
-        reason: refundReason,
+        tenant_id: DEFAULT_TENANT_ID,
+        payment_id: refundOrderId,
+        amount: Math.round(Number(refundAmount)),
+        reason: refundReason.trim(),
       }),
     });
     if (res.ok) {
@@ -737,7 +745,7 @@ export function AdminDashboard() {
       setRefundAmount('');
       setRefundReason('');
       await loadRuntimeAndFirestore();
-      showToast('Manual refund recorded and audited');
+      showToast('Refund processed and audited via /api/v1/payments/refunds');
     } else {
       const d = (await res.json()) as { error?: string };
       showToast(d.error || 'Refund failed');
@@ -1733,12 +1741,84 @@ export function AdminDashboard() {
             <div className="space-y-6">
               <div className="bg-white border border-zinc-200 rounded-xl p-5 space-y-2">
                 <h2 className="font-display text-base font-semibold text-zinc-900">
-                  Multi-Provider Payment Orchestration
+                  Multi-Provider Payment Orchestration (V3.0)
                 </h2>
                 <p className="text-xs text-zinc-600 leading-relaxed">
-                  All provider secret keys live strictly in server environment variables (never saved in browser storage and never displayed in full). Gateways listed as &quot;Awaiting Credentials&quot; have completed adapter scaffolding and webhook signature checks, ready for Sandbox activation once merchant keys are configured.
+                  All provider secret keys live strictly in server environment variables (never saved in browser storage and never displayed in full). Versioned webhooks run at <span className="font-mono text-zinc-900">/api/v1/webhooks/&lt;provider&gt;</span> with signature checks, idempotency, and state-machine terminal protection. Gateways listed as &quot;Awaiting Credentials&quot; remain in honest sandbox preview mode until merchant keys are installed.
                 </p>
               </div>
+
+              {reconcileReport && (
+                <div className="bg-white border border-zinc-200 rounded-xl p-5 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-display text-sm font-semibold text-zinc-900">
+                        Daily Payment Reconciliation ({reconcileReport.tenant_id})
+                      </h3>
+                      <p className="text-xs text-zinc-500">
+                        Status:{' '}
+                        <span className={`font-medium ${reconcileReport.dailyStatus === 'balanced' ? 'text-emerald-700' : 'text-amber-700'}`}>
+                          {reconcileReport.dailyStatus === 'balanced' ? 'Balanced' : 'Review Required'}
+                        </span>
+                        {' · '}
+                        Discrepancies: {reconcileReport.discrepancies.length}
+                      </p>
+                    </div>
+                    <span className="text-xs font-mono text-zinc-500 tabular-nums">
+                      Net Verified: {formatIdr(reconcileReport.totals.netVerifiedAmountIdr)}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+                    <div className="bg-stone-50 border border-zinc-200 rounded-lg p-3">
+                      <p className="text-zinc-500">Total Volume</p>
+                      <p className="font-mono font-semibold text-zinc-900 tabular-nums mt-0.5">
+                        {formatIdr(reconcileReport.totals.totalPaymentAmountIdr)}
+                      </p>
+                    </div>
+                    <div className="bg-stone-50 border border-zinc-200 rounded-lg p-3">
+                      <p className="text-zinc-500">Paid</p>
+                      <p className="font-mono font-semibold text-emerald-700 tabular-nums mt-0.5">
+                        {reconcileReport.totals.paidCount}
+                      </p>
+                    </div>
+                    <div className="bg-stone-50 border border-zinc-200 rounded-lg p-3">
+                      <p className="text-zinc-500">Pending</p>
+                      <p className="font-mono font-semibold text-amber-700 tabular-nums mt-0.5">
+                        {reconcileReport.totals.pendingCount}
+                      </p>
+                    </div>
+                    <div className="bg-stone-50 border border-zinc-200 rounded-lg p-3">
+                      <p className="text-zinc-500">Expired</p>
+                      <p className="font-mono font-semibold text-zinc-700 tabular-nums mt-0.5">
+                        {reconcileReport.totals.expiredCount}
+                      </p>
+                    </div>
+                    <div className="bg-stone-50 border border-zinc-200 rounded-lg p-3">
+                      <p className="text-zinc-500">Failed</p>
+                      <p className="font-mono font-semibold text-red-700 tabular-nums mt-0.5">
+                        {reconcileReport.totals.failedCount}
+                      </p>
+                    </div>
+                    <div className="bg-stone-50 border border-zinc-200 rounded-lg p-3">
+                      <p className="text-zinc-500">Refunded</p>
+                      <p className="font-mono font-semibold text-red-700 tabular-nums mt-0.5">
+                        {reconcileReport.totals.refundedCount}
+                      </p>
+                    </div>
+                  </div>
+
+                  {reconcileReport.discrepancies.length > 0 && (
+                    <ul className="divide-y divide-amber-100 bg-amber-50 border border-amber-200 rounded-lg px-4 py-2 text-xs text-amber-900">
+                      {reconcileReport.discrepancies.map((d, idx) => (
+                        <li key={`${d.orderId}-${idx}`} className="py-1.5">
+                          <span className="font-mono font-semibold">{d.orderCode}</span> · {d.type}: {d.detail}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {paymentProviders.map((prov) => (
