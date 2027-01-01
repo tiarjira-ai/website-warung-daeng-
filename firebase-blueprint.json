@@ -1,0 +1,313 @@
+{
+  "entities": {
+    "PlatformUser": {
+      "title": "PlatformUser",
+      "description": "Platform-level operator account for multi-tenant governance.",
+      "type": "object",
+      "properties": {
+        "user_id": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 150 },
+        "display_name": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["platform_super_admin", "platform_support"] },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["user_id", "email", "role", "status", "updatedAt"]
+    },
+    "Tenant": {
+      "title": "Tenant",
+      "description": "Independent business tenant on WDS Enterprise Platform.",
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "slug": { "type": "string", "pattern": "^[a-z0-9\\-]+$", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["active", "suspended", "inactive"] },
+        "subscriptionPlan": { "type": "string", "enum": ["starter", "growth", "enterprise"] },
+        "ownerEmail": { "type": "string", "format": "email", "maxLength": 150 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tenant_id", "name", "slug", "status", "subscriptionPlan", "ownerEmail", "updatedAt"]
+    },
+    "TenantMembership": {
+      "title": "TenantMembership",
+      "description": "Maps users to tenant roles and branch-level access scopes.",
+      "type": "object",
+      "properties": {
+        "membership_id": { "type": "string", "maxLength": 128 },
+        "tenant_id": { "type": "string", "maxLength": 64 },
+        "user_id": { "type": "string", "maxLength": 128 },
+        "role_id": { "type": "string", "maxLength": 64 },
+        "branch_access": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string", "enum": ["active", "invited", "suspended"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["membership_id", "tenant_id", "user_id", "role_id", "status", "updatedAt"]
+    },
+    "TenantSubscription": {
+      "title": "TenantSubscription",
+      "description": "Subscription tier and billing cycle state per tenant.",
+      "type": "object",
+      "properties": {
+        "subscription_id": { "type": "string", "maxLength": 128 },
+        "tenant_id": { "type": "string", "maxLength": 64 },
+        "plan_code": { "type": "string", "enum": ["starter", "growth", "enterprise"] },
+        "status": { "type": "string", "enum": ["active", "past_due", "cancelled"] },
+        "billing_cycle": { "type": "string", "enum": ["monthly", "annual"] },
+        "amount_idr": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subscription_id", "tenant_id", "plan_code", "status", "updatedAt"]
+    },
+    "Branch": {
+      "title": "Branch",
+      "description": "Tenant-owned branch / outlet with isolated fulfillment and inventory.",
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "branch_id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "code": { "type": "string", "maxLength": 32 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "address": { "type": "string", "maxLength": 300 },
+        "phone": { "type": "string", "maxLength": 25 },
+        "openHours": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["active", "planned", "inactive"] },
+        "isPrimary": { "type": "boolean" },
+        "acceptsOnlineOrders": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tenant_id", "branch_id", "name", "status", "acceptsOnlineOrders", "updatedAt"]
+    },
+    "BranchInventory": {
+      "title": "BranchInventory",
+      "description": "Branch-specific stock ledger separated from shared catalog products.",
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "branch_id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "product_id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 96 },
+        "stock_on_hand": { "type": "integer" },
+        "reserved": { "type": "integer" },
+        "low_stock_threshold": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tenant_id", "branch_id", "product_id", "stock_on_hand", "reserved", "updatedAt"]
+    },
+    "InventoryMovement": {
+      "title": "InventoryMovement",
+      "description": "Immutable stock movement record for auditability.",
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "branch_id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "product_id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 96 },
+        "operation": { "type": "string", "enum": ["stock_in", "stock_out", "adjustment", "reservation", "release", "sale_deduction", "return"] },
+        "quantityDelta": { "type": "integer" },
+        "stockAfter": { "type": "integer" },
+        "note": { "type": "string", "maxLength": 300 },
+        "actorEmail": { "type": "string", "maxLength": 150 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tenant_id", "branch_id", "product_id", "operation", "quantityDelta", "stockAfter", "createdAt"]
+    },
+    "BusinessProfile": {
+      "title": "BusinessProfile",
+      "description": "Official Warung Daeng Soppeng business profile editable by admins.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "tagline": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "address": { "type": "string", "minLength": 5, "maxLength": 300 },
+        "whatsapp": { "type": "string", "pattern": "^[0-9+\\-\\s]{8,20}$", "maxLength": 20 },
+        "email": { "type": "string", "format": "email", "maxLength": 150 },
+        "openHours": { "type": "string", "maxLength": 120 },
+        "bankAccountSummary": { "type": "string", "maxLength": 240 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "tagline", "address", "whatsapp", "email", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Non-PII public/account record and role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["platform_super_admin", "platform_support", "business_owner", "tenant_admin", "branch_manager", "cashier", "inventory_staff", "order_staff", "finance_staff", "super_admin", "admin", "staff", "customer"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document under users/{userId}/private/info.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 150 },
+        "phone": { "type": "string", "maxLength": 25 },
+        "address": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "updatedAt"]
+    },
+    "CustomerAddress": {
+      "title": "CustomerAddress",
+      "description": "Tenant-scoped customer delivery address.",
+      "type": "object",
+      "properties": {
+        "address_id": { "type": "string", "maxLength": 128 },
+        "tenant_id": { "type": "string", "maxLength": 64 },
+        "customer_id": { "type": "string", "maxLength": 128 },
+        "label": { "type": "string", "maxLength": 60 },
+        "street": { "type": "string", "maxLength": 300 },
+        "city": { "type": "string", "maxLength": 80 },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["address_id", "tenant_id", "customer_id", "street", "updated_at"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Product catalog category.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "pattern": "^[a-z0-9\\-]+$", "maxLength": 64 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 240 },
+        "sortOrder": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "name", "sortOrder", "active", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Food, frozen pack, or beverage catalog item with integer Rupiah pricing.",
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "maxLength": 64 },
+        "slug": { "type": "string", "pattern": "^[a-z0-9\\-]+$", "maxLength": 96 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "categoryId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "priceIdr": { "type": "integer" },
+        "stock": { "type": "integer" },
+        "unit": { "type": "string", "maxLength": 32 },
+        "imageUrl": { "type": "string", "maxLength": 300 },
+        "featured": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "isFrozen": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "name", "categoryId", "priceIdr", "stock", "active", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Tenant and branch scoped customer order with immutable financial totals.",
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "maxLength": 64 },
+        "branch_id": { "type": "string", "maxLength": 64 },
+        "orderCode": { "type": "string", "pattern": "^WDS-[A-Z0-9\\-]+$", "maxLength": 40 },
+        "ownerUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "source": { "type": "string", "enum": ["website", "pos", "qr_self_order"] },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "orderMethod": { "type": "string", "enum": ["pickup", "delivery"] },
+        "subtotalIdr": { "type": "integer" },
+        "totalIdr": { "type": "integer" },
+        "paymentStatus": { "type": "string", "enum": ["pending", "processing", "paid", "failed", "expired", "cancelled", "partially_refunded", "refunded"] },
+        "fulfillmentStatus": { "type": "string", "enum": ["awaiting_payment", "confirmed", "preparing", "ready_for_pickup", "out_for_delivery", "completed", "cancelled"] },
+        "paymentProvider": { "type": "string", "enum": ["midtrans", "xendit", "paylabs", "doku", "duitku", "manual"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderCode", "source", "customerName", "orderMethod", "subtotalIdr", "totalIdr", "paymentStatus", "fulfillmentStatus", "paymentProvider", "createdAt", "updatedAt"]
+    },
+    "OrderItemSnapshot": {
+      "title": "OrderItemSnapshot",
+      "description": "Top-level immutable order line item snapshot preserving historical prices.",
+      "type": "object",
+      "properties": {
+        "order_item_id": { "type": "string", "maxLength": 128 },
+        "tenant_id": { "type": "string", "maxLength": 64 },
+        "order_id": { "type": "string", "maxLength": 128 },
+        "product_id": { "type": "string", "maxLength": 96 },
+        "product_name_snapshot": { "type": "string", "maxLength": 120 },
+        "unit_price": { "type": "integer" },
+        "quantity": { "type": "integer" },
+        "subtotal": { "type": "integer" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["order_item_id", "tenant_id", "order_id", "product_id", "product_name_snapshot", "unit_price", "quantity", "subtotal", "created_at"]
+    },
+    "OrderStatusHistory": {
+      "title": "OrderStatusHistory",
+      "description": "Append-only order and payment lifecycle transition history.",
+      "type": "object",
+      "properties": {
+        "history_id": { "type": "string", "maxLength": 128 },
+        "tenant_id": { "type": "string", "maxLength": 64 },
+        "order_id": { "type": "string", "maxLength": 128 },
+        "order_status": { "type": "string", "maxLength": 40 },
+        "payment_status": { "type": "string", "maxLength": 40 },
+        "actor_id": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["history_id", "tenant_id", "order_id", "order_status", "payment_status", "actor_id", "created_at"]
+    },
+    "SystemNotification": {
+      "title": "SystemNotification",
+      "description": "Tenant/branch operational alerts (low stock, payment failures, webhooks).",
+      "type": "object",
+      "properties": {
+        "notification_id": { "type": "string", "maxLength": 128 },
+        "tenant_id": { "type": "string", "maxLength": 64 },
+        "branch_id": { "type": "string", "maxLength": 64 },
+        "channel": { "type": "string", "enum": ["admin", "operations", "finance"] },
+        "title": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 400 },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "read": { "type": "boolean" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["notification_id", "tenant_id", "channel", "title", "message", "severity", "read", "created_at"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable admin, inventory, and payment audit log entry.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 150 },
+        "action": { "type": "string", "maxLength": 120 },
+        "entityType": { "type": "string", "maxLength": 64 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "action", "entityType", "entityId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/platform_users/{userId}": { "schema": "PlatformUser", "description": "Platform operators (admin only)." },
+    "/tenants/{tenantId}": { "schema": "Tenant", "description": "Multi-tenant business registry." },
+    "/tenant_memberships/{membershipId}": { "schema": "TenantMembership", "description": "Tenant user roles and branch access matrix." },
+    "/tenant_subscriptions/{subId}": { "schema": "TenantSubscription", "description": "Tenant subscription state." },
+    "/branches/{branchId}": { "schema": "Branch", "description": "Tenant-owned outlets and fulfillment branches." },
+    "/branch_inventory/{recordId}": { "schema": "BranchInventory", "description": "Branch-specific stock ledger." },
+    "/inventory_movements/{movementId}": { "schema": "InventoryMovement", "description": "Immutable stock movement audit trail." },
+    "/business_profiles/{profileId}": { "schema": "BusinessProfile", "description": "Publicly readable business info; admin writable." },
+    "/users/{userId}": { "schema": "UserProfile", "description": "User role and display metadata." },
+    "/users/{userId}/private/{docId}": { "schema": "UserPrivateInfo", "description": "Isolated PII restricted to owner or admin." },
+    "/customer_addresses/{addressId}": { "schema": "CustomerAddress", "description": "Tenant-scoped saved delivery addresses." },
+    "/categories/{categoryId}": { "schema": "Category", "description": "Public catalog categories; admin writable." },
+    "/products/{productId}": { "schema": "Product", "description": "Shared catalog products; admin writable." },
+    "/orders/{orderId}": { "schema": "Order", "description": "Tenant/branch scoped orders with immutable totals." },
+    "/order_items/{orderItemId}": { "schema": "OrderItemSnapshot", "description": "Immutable line item snapshots." },
+    "/order_status_history/{historyId}": { "schema": "OrderStatusHistory", "description": "Append-only order status history." },
+    "/system_notifications/{notifId}": { "schema": "SystemNotification", "description": "Operational notifications." },
+    "/audit_logs/{logId}": { "schema": "AuditLog", "description": "Append-only audit trail." }
+  }
+}

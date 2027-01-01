@@ -1,0 +1,6 @@
+{
+  "name": "Warung Daeng Soppeng",
+  "description": "Official e-commerce platform and multi-payment gateway storefront for Warung Daeng Soppeng — Jajanan Favorit & Minuman Segar Harga Bersahabat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
