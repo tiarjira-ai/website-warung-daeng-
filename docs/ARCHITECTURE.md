@@ -1,7 +1,7 @@
 # Warung Daeng Soppeng — System Architecture & Deployment Guide
 
 ## 1. Dual Hosting Strategy
-- **Primary Production (Cloudflare Pages)**: DNS, SSL/TLS, CDN caching, edge routing, and production domain.
+- **Primary Production (Cloudflare Workers via OpenNext)**: Full Next.js 15 App Router SSR, API routes, DNS, SSL/TLS, CDN caching, and production domain via `@opennextjs/cloudflare` (`bun run cf:build` / `bun run cf:deploy`). Output: `.open-next/worker.js` and `.open-next/assets`.
 - **Secondary Preview / Staging (Vercel)**: PR preview deployments, QA, staging verification, and rapid recovery. Do not map both platforms to overwrite the same production DNS records.
 
 ## 2. Environment Separation
@@ -9,7 +9,7 @@
 | --- | --- | --- | --- |
 | Development | Local (`next dev`) | Dev / Sandbox DB | Sandbox / Manual |
 | Staging | Vercel Preview | Staging DB | Sandbox |
-| Production | Cloudflare Pages | Production DB | Live Credentials |
+| Production | Cloudflare Workers (OpenNext) | Production DB | Live Credentials |
 
 ## 3. Payment Orchestration Engine
 All checkout UI interacts strictly with standardized internal API routes (`/api/orders/calculate`, `/api/payments/create`, `/api/payments/status`, `/api/payments/cancel`). Provider-specific logic lives exclusively inside `lib/payments/adapters/`:

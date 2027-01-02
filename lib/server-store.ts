@@ -1,4 +1,4 @@
-import crypto from 'crypto';
+import crypto from 'node:crypto';
 import {
   INITIAL_DISCOUNTS,
   INITIAL_PAYMENT_METHODS,

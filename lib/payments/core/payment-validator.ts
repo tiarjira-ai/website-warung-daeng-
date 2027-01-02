@@ -1,4 +1,4 @@
-import crypto from 'crypto';
+import crypto from 'node:crypto';
 import { INITIAL_PAYMENT_METHODS } from '@/lib/catalog-data';
 import type { PaymentMethodOption, PaymentProviderId, TenantConfig } from '@/lib/types';
 
